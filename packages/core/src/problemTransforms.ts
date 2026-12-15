@@ -101,14 +101,17 @@ export function respreadScheduledProblems(
   const slotsUsedToday = problems.filter(
     (p) => !p.excludeFromReview && (p.nextReviewDate <= today || p.lastReviewed === today),
   ).length;
-  const remainingToday = Math.max(0, dailyGoal - slotsUsedToday);
+  // A goal below 1 paces as 1, as it does on iOS. The app keeps the goal
+  // between 1 and 20; this is for a value that got past it.
+  const perDay = dailyGoal >= 1 ? dailyGoal : 1;
+  const remainingToday = Math.max(0, perDay - slotsUsedToday);
 
   const ordered = [...candidates].sort((a, b) =>
     a.nextReviewDate < b.nextReviewDate ? -1 : a.nextReviewDate > b.nextReviewDate ? 1 : 0,
   );
   const newDateById = new Map<string, string>();
   ordered.forEach((p, i) => {
-    const day = i < remainingToday ? 0 : Math.floor((i - remainingToday) / dailyGoal) + 1;
+    const day = i < remainingToday ? 0 : Math.floor((i - remainingToday) / perDay) + 1;
     newDateById.set(p.id, addDays(today, day));
   });
 
@@ -268,4 +271,37 @@ export function computeNextReviewDate(
     return addDays(today, getIntervalDays(newConfidence));
   }
   return initialData.nextReviewDate;
+}
+
+export interface UpcomingScheduleInfo {
+  /** Never-reviewed, non-excluded problems scheduled after today. */
+  count: number;
+  /** How many of them fall on a day now, on average, rounded up. */
+  currentPace: number;
+}
+
+/**
+ * The numbers shown beside the daily goal when upcoming imports could be
+ * rescheduled: how many never-reviewed problems are scheduled after today and
+ * the pace they are spread at. Null when there are none, or when
+ * respreadScheduledProblems at this goal would move nothing, so the offer
+ * cannot come back on a schedule that is already paced at the goal.
+ */
+export function getUpcomingScheduleInfo(
+  problems: Problem[],
+  { dailyGoal, today }: { dailyGoal: number; today: string },
+): UpcomingScheduleInfo | null {
+  const upcoming = problems.filter(
+    (p) => p.lastReviewed === null && !p.excludeFromReview && p.nextReviewDate > today,
+  );
+  if (upcoming.length === 0) return null;
+  // `now` only stamps rows that move; the result is discarded here.
+  const { changedCount } = respreadScheduledProblems(problems, {
+    dailyGoal,
+    today,
+    now: "1970-01-01T00:00:00.000Z",
+  });
+  if (changedCount === 0) return null;
+  const distinctDays = new Set(upcoming.map((p) => p.nextReviewDate)).size;
+  return { count: upcoming.length, currentPace: Math.ceil(upcoming.length / distinctDays) };
 }

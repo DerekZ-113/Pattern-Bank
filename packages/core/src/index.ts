@@ -8,12 +8,14 @@
 
 export * from "./types";
 export * from "./constants";
+export * from "./designTokens";
 export * from "./dateHelpers";
 export * from "./hooks";
 export * from "./spacedRepetition";
 export * from "./progressVisuals";
 export * from "./progressUtils";
 export * from "./preferences";
+export * from "./problemQuery";
 export * from "./problemTransforms";
 export * from "./projectionEngine";
 export * from "./sync/fullSync";
